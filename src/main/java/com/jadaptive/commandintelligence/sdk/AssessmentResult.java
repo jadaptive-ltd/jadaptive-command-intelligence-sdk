@@ -66,6 +66,8 @@ public record AssessmentResult(
      * @return {@code true} only for {@link Decision#ALLOW}
      */
     public boolean allowed() {
-        return decision == Decision.ALLOW && risk != Risk.UNKNOWN;
+        return decision == Decision.ALLOW
+                && risk != Risk.UNKNOWN
+                && risk != Risk.PROHIBITED;
     }
 }

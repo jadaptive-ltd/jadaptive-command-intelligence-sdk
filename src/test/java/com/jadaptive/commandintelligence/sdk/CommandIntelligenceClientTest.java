@@ -170,6 +170,22 @@ final class CommandIntelligenceClientTest {
     }
 
     @Test
+    void failsClosedForProhibitedAllowRisk() throws Exception {
+        var store = new InMemoryCredentialStore();
+        try (var client = api.client(store, Duration.ofSeconds(30)).build()) {
+            client.activate(ignored -> { });
+            api.prohibitedAssessmentRisk = true;
+            AssessmentResult result = client.assess(AssessmentRequest.of(
+                    "ls", "session-prohibited",
+                    new AssessmentContext("Linux", "sh", "/tmp", false)));
+
+            assertEquals(Risk.PROHIBITED, result.risk());
+            assertEquals(Decision.UNRESOLVED, result.decision());
+            assertFalse(result.allowed());
+        }
+    }
+
+    @Test
     void failsClosedForMissingAllowExecutionAndRejectsCorrelationMismatches() throws Exception {
         var store = new InMemoryCredentialStore();
         try (var client = api.client(store, Duration.ofSeconds(30))
@@ -314,6 +330,7 @@ final class CommandIntelligenceClientTest {
         private volatile boolean wrongApprovalExecution;
         private volatile boolean wrongInspectionExecution;
         private volatile boolean unknownAssessmentRisk;
+        private volatile boolean prohibitedAssessmentRisk;
         private volatile boolean allowAssessment;
         private volatile String assessmentExecutionId = "exec_123";
         private volatile int reportStatus = 202;
@@ -366,8 +383,10 @@ final class CommandIntelligenceClientTest {
                     lastAssessmentRequestId = requestId;
                     assertEquals(requestId, exchange.getRequestHeaders().getFirst("X-Request-ID"));
                     String decision = allowAssessment || unknownAssessmentRisk
+                            || prohibitedAssessmentRisk
                             ? "ALLOW" : "INSPECTION_REQUIRED";
-                    String risk = unknownAssessmentRisk ? "UNKNOWN" : "MEDIUM";
+                    String risk = prohibitedAssessmentRisk
+                            ? "PROHIBITED" : unknownAssessmentRisk ? "UNKNOWN" : "MEDIUM";
                     String executionId = assessmentExecutionId == null ? ""
                             : ",\"executionId\":\"" + assessmentExecutionId + "\"";
                     json(exchange, 200, """

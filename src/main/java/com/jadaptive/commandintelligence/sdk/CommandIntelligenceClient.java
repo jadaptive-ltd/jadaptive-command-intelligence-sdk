@@ -588,7 +588,8 @@ public final class CommandIntelligenceClient implements AutoCloseable {
                 && (executionId == null || !executionId.matches("[A-Za-z0-9_-]+"))) {
             decision = Decision.UNRESOLVED;
         }
-        if (decision == Decision.ALLOW && risk == Risk.UNKNOWN) {
+        if (decision == Decision.ALLOW
+                && (risk == Risk.UNKNOWN || risk == Risk.PROHIBITED)) {
             decision = Decision.UNRESOLVED;
         }
         return new AssessmentResult(decision, risk, status, executionId, requestId,

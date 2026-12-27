@@ -12,6 +12,8 @@ public enum Risk {
     HIGH,
     /** Critical risk. */
     CRITICAL,
+    /** Prohibited risk. */
+    PROHIBITED,
     /** The risk could not be established safely. */
     UNKNOWN
 }
