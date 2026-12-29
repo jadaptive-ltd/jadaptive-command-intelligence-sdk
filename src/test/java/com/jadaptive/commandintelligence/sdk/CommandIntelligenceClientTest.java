@@ -56,6 +56,21 @@ final class CommandIntelligenceClientTest {
     }
 
     @Test
+    void managesBridgeRulesWithProof() throws Exception {
+        try(var client=api.client(new InMemoryCredentialStore(),Duration.ofSeconds(30)).sleeper(ms->{}).build()) {
+            client.activate(a->{});
+            var spec=OperationRule.Spec.account(OperationRule.Action.BLOCK,"restart example","example",22,"user");
+            var rule=client.createOperationRule(spec);
+            assertEquals(spec,rule.spec());
+            assertEquals(rule,client.listOperationRules().get(0));
+            assertEquals(rule,client.getOperationRule(rule.id()));
+            assertEquals(rule,client.replaceOperationRule(rule.id(),spec));
+            client.revokeOperationRule(rule.id());
+            assertThrows(java.io.IOException.class,()->client.getOperationRule("../usage"));
+        }
+    }
+
+    @Test
     void exercisesActivationAssessInspectionApprovalUsageAndRevocation() throws Exception {
         var store = new InMemoryCredentialStore();
         try (var client = api.client(store, Duration.ofSeconds(30))
@@ -461,6 +476,12 @@ final class CommandIntelligenceClientTest {
                     }
                     resultReports.incrementAndGet();
                     empty(exchange, reportStatus);
+                } else if (path.equals("/api/v1/executions/rules") || path.equals("/api/v1/executions/rules/id")) {
+                    var spec=OperationRule.Spec.account(OperationRule.Action.BLOCK,"restart example","example",22,"user");
+                    var rule=new OperationRule("id","t","w","n",spec,null,null,"device",null);
+                    if(method.equals("PUT") || method.equals("POST")) assertEquals(spec,JSON.readValue(body,OperationRule.Spec.class));
+                    if(method.equals("DELETE")) empty(exchange,204);
+                    else json(exchange,200,JSON.writeValueAsString(method.equals("GET") && path.endsWith("rules") ? java.util.List.of(rule):rule));
                 } else if ("GET".equals(method) && "/api/v1/usage/me".equals(path)) {
                     json(exchange, 200, """
                             {"creditsUsed":8,"creditsLimit":100,"creditsRemaining":92,

@@ -647,6 +647,44 @@ public final class CommandIntelligenceClient implements AutoCloseable {
         return path.startsWith("/") ? path : "/" + path;
     }
 
+    private static final String RULES = "/api/v1/executions/rules";
+
+    private JsonNode rulesRequest(String method,String suffix,OperationRule.Spec body) throws IOException {
+        return requireJson(sendAuthenticated(method,resolve(RULES+suffix),body,activeCredentials()),"Operation rules");
+    }
+
+    /** Lists effective workspace and local rules for this Bridge installation. */
+    public List<OperationRule> listOperationRules() throws IOException {
+        var response=sendAuthenticated("GET",resolve(RULES),null,activeCredentials());
+        requireSuccess(response,"List operation rules");
+        var payload=JSON.readTree(response.body());
+        if(!payload.isArray()) throw new CommandIntelligenceException("Invalid rule list.",-1);
+        return List.of(JSON.treeToValue(payload,OperationRule[].class));
+    }
+
+    /** Reads a visible rule. */
+    public OperationRule getOperationRule(String id) throws IOException {
+        validateExecutionId(id);
+        return JSON.treeToValue(rulesRequest("GET","/"+id,null),OperationRule.class);
+    }
+
+    /** Predefines a permanent rule. Call only after explicit administrator consent. */
+    public OperationRule createOperationRule(OperationRule.Spec spec) throws IOException {
+        return JSON.treeToValue(rulesRequest("POST","",Objects.requireNonNull(spec)),OperationRule.class);
+    }
+
+    /** Replaces the whole rule with an administrator-defined spec. */
+    public OperationRule replaceOperationRule(String id,OperationRule.Spec spec) throws IOException {
+        validateExecutionId(id);
+        return JSON.treeToValue(rulesRequest("PUT","/"+id,Objects.requireNonNull(spec)),OperationRule.class);
+    }
+
+    /** Revokes the rule for subsequent assessments. */
+    public void revokeOperationRule(String id) throws IOException {
+        validateExecutionId(id);
+        requireSuccess(sendAuthenticated("DELETE",resolve(RULES+"/"+id),null,activeCredentials()),"Revoke rule");
+    }
+
     private static String requireClientRequestId(String clientRequestId) {
         Objects.requireNonNull(clientRequestId, "clientRequestId");
         if (clientRequestId.isBlank()) {

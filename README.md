@@ -183,3 +183,20 @@ mvn clean install
 ## License
 
 Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE).
+
+## Command Bridge operation rules
+
+Use a client authenticated with a registered jcb-node credential store. Only expose these methods to administrators. A GLOBAL rule covers the current workspace. NODE and SSH_ACCOUNT are local to the authenticated installation.
+
+```java
+var spec = OperationRule.Spec.account(OperationRule.Action.BLOCK,
+    "systemctl restart api", "prod.example.org", 22, "deploy");
+var rule = client.createOperationRule(spec);
+var effective = client.listOperationRules();
+var saved = client.getOperationRule(rule.id());
+client.replaceOperationRule(saved.id(), OperationRule.Spec.node(
+    OperationRule.Action.BLOCK, saved.spec().command()));
+client.revokeOperationRule(saved.id());
+```
+
+Use Action.ALLOW for a predefined approval. Commands match exactly. A block wins over an approval. Predefined approvals only match executions without inspection evidence. The convenience factories assume an empty privilege chain and either shell mode. Use the full Spec constructor to constrain these. Rule text persists until revoked.
